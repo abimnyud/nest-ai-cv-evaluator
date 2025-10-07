@@ -1,0 +1,24 @@
+# Dependency directories
+node_modules
+dist
+.vscode
+
+# Environment files
+.env
+.env.*
+
+# Git and Docker files
+.git
+.gitignore
+Dockerfile
+docker-compose.yml
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
