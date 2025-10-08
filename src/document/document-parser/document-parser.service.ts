@@ -212,6 +212,7 @@ export class DocumentParserService {
     );
 
     if (error) {
+      console.error(error);
       throw new InternalServerErrorException(
         'Error parsing job description document',
       );
@@ -231,6 +232,7 @@ export class DocumentParserService {
           description: { type: Type.STRING, nullable: false },
           scoringGuide: { type: Type.STRING, nullable: false },
         },
+        required: ['parameter', 'weight', 'description', 'scoringGuide'],
       },
     };
     const responseSchema = {
@@ -244,14 +246,18 @@ export class DocumentParserService {
               properties: {
                 min: {
                   type: Type.INTEGER,
+                  nullable: false,
                 },
                 max: {
                   type: Type.INTEGER,
+                  nullable: false,
                 },
               },
+              required: ['min', 'max'],
             },
             rubrics: rubricsSchema,
           },
+          required: ['scale', 'rubrics'],
         },
         projectScoring: {
           type: Type.OBJECT,
@@ -261,14 +267,18 @@ export class DocumentParserService {
               properties: {
                 min: {
                   type: Type.INTEGER,
+                  nullable: false,
                 },
                 max: {
                   type: Type.INTEGER,
+                  nullable: false,
                 },
               },
+              required: ['min', 'max'],
             },
             rubrics: rubricsSchema,
           },
+          required: ['scale', 'rubrics'],
         },
         overallEvaluation: {
           type: Type.OBJECT,
@@ -280,6 +290,7 @@ export class DocumentParserService {
                   type: Type.STRING,
                 },
               },
+              required: ['criteria'],
             },
             projectScore: {
               type: Type.OBJECT,
@@ -288,6 +299,7 @@ export class DocumentParserService {
                   type: Type.STRING,
                 },
               },
+              required: ['criteria'],
             },
             overallSummary: {
               type: Type.OBJECT,
@@ -296,8 +308,10 @@ export class DocumentParserService {
                   type: Type.STRING,
                 },
               },
+              required: ['criteria'],
             },
           },
+          required: ['cvMatchRate', 'projectScore', 'overallSummary'],
         },
       },
       required: ['cvScoring', 'projectScoring', 'overallEvaluation'],
@@ -307,8 +321,13 @@ export class DocumentParserService {
       file,
       `
       You are an expert technical recruiter tasked with parsing this scoring rubrics document for candidate's cv and case study report into a structured format. 
-      1. Extract three keys information on CV Match Evaluation, Project Deliverable Evaluation, and Overall Evaluation
-      2. Get detailed scoring information about each rubric item
+      1. Extract three keys information on CV Match Evaluation as cvScoring, Project Deliverable Evaluation as projectScoring, and Overall Evaluation as overallEvaluation
+      2. The output should be a JSON object with three keys: "cvScoring", "projectScoring", and "overallEvaluation"
+      3. The value of "cvScoring" and "projectScoring" should be an object containing two keys: "scale" and "rubrics". 
+      4. The "scale" key should contain an object with "min" and "max" values representing the scoring range parameter. 
+      5. The "rubrics" key should contain an array of rubric objects, each with "description", "parameter", "scoringGuide", and "weight"
+      6. The value of "overallEvaluation" should be an object containing three keys: "cvMatchRate", "projectScore", and "overallSummary". Each key should contain an object with a single key "criteria" that holds the evaluation criteria as a string
+      7. Ensure the JSON structure is strictly followed as per the provided schema
       `,
       responseSchema,
     );
@@ -324,6 +343,7 @@ export class DocumentParserService {
     );
 
     if (error) {
+      console.error(error);
       throw new InternalServerErrorException(
         'Error parsing scoring rubric document',
       );

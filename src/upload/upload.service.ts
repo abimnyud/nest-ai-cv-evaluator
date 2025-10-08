@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 import { readFile } from 'fs';
 import { Document } from '../document/entity/document.entity';
 import PDFParse from 'pdf-parse';
+import { isEmpty } from 'class-validator';
 
 @Injectable()
 export class UploadService {
@@ -32,6 +33,27 @@ export class UploadService {
       .execute();
 
     return data.identifiers.map((val: Pick<Document, 'id'>) => val.id);
+  }
+
+  async cleanupSavedDocumentById(documentId: string) {
+    if (isEmpty(documentId)) return;
+
+    await this.documentRepository
+      .createQueryBuilder()
+      .delete()
+      .from(Document)
+      .where('id = :id', { id: documentId })
+      .execute();
+  }
+
+  async checkEmptyPDF(file: Buffer<ArrayBufferLike>) {
+    await import('pdfjs-dist/build/pdf.worker.min.mjs');
+    const pdfParse = await PDFParse(file);
+    if (pdfParse.total === 0) {
+      throw new BadRequestException(
+        'PDF file has no pages and is considered empty.',
+      );
+    }
   }
 
   async processCandidateDocuments(
@@ -71,12 +93,7 @@ export class UploadService {
       }),
     );
 
-    const pdfParse = await PDFParse(file.buffer);
-    if (pdfParse.total === 0) {
-      throw new BadRequestException(
-        'PDF file has no pages and is considered empty.',
-      );
-    }
+    await this.checkEmptyPDF(file.buffer);
 
     const data = await this.documentParser.parseCVDocument(file);
 
@@ -100,12 +117,7 @@ export class UploadService {
       }),
     );
 
-    const pdfParse = await PDFParse(file.buffer);
-    if (pdfParse.total === 0) {
-      throw new BadRequestException(
-        'PDF file has no pages and is considered empty.',
-      );
-    }
+    await this.checkEmptyPDF(file.buffer);
 
     const data = await this.documentParser.parseProjectReportDocument(file);
 
@@ -131,12 +143,7 @@ export class UploadService {
       }),
     );
 
-    const pdfParse = await PDFParse(file.buffer);
-    if (pdfParse.total === 0) {
-      throw new BadRequestException(
-        'PDF file has no pages and is considered empty.',
-      );
-    }
+    await this.checkEmptyPDF(file.buffer);
 
     const data = await this.documentParser.parseJobDescriptionDocument(file);
 
@@ -150,9 +157,9 @@ export class UploadService {
       data.requirement.requirementDetail,
       data.requirement.requirementItems.join('\n'),
     ].join('\n');
-    const jobBenefit = data.benefits.join('\n');
+    const jobBenefit = data.benefits?.join('\n');
 
-    return [
+    const arrayToReturn = [
       {
         id: randomUUID() as string,
         content: jobHeadline,
@@ -174,7 +181,7 @@ export class UploadService {
           topic: 'job_requirement',
         },
       },
-      {
+      jobBenefit && {
         id: randomUUID() as string,
         content: jobBenefit,
         metadata: {
@@ -182,6 +189,8 @@ export class UploadService {
         },
       },
     ];
+
+    return arrayToReturn.flatMap((item) => (item ? [item] : []));
   }
 
   async processScoringRubricDocument(
@@ -198,12 +207,7 @@ export class UploadService {
       }),
     );
 
-    const pdfParse = await PDFParse(file.buffer);
-    if (pdfParse.total === 0) {
-      throw new BadRequestException(
-        'PDF file has no pages and is considered empty.',
-      );
-    }
+    await this.checkEmptyPDF(file.buffer);
 
     const data = await this.documentParser.parseScoringRubricDocument(file);
 
@@ -251,12 +255,7 @@ export class UploadService {
       }),
     );
 
-    const pdfParse = await PDFParse(file.buffer);
-    if (pdfParse.total === 0) {
-      throw new BadRequestException(
-        'PDF file has no pages and is considered empty.',
-      );
-    }
+    await this.checkEmptyPDF(file.buffer);
 
     const data = await this.documentParser.parseCaseStudyDocument(file);
 

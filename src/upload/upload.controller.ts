@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Controller,
+  InternalServerErrorException,
   Post,
   UploadedFiles,
   UseInterceptors,
@@ -38,8 +39,8 @@ export class UploadController {
     }
 
     const result = await this.uploadService.processCandidateDocuments(
-      files.cv[0],
-      files.project_report[0],
+      files.cv?.[0],
+      files.project_report?.[0],
     );
 
     const collection = await this.chromaService.getOrCreateCollection({
@@ -112,112 +113,131 @@ export class UploadController {
       scoring_rubric: Express.Multer.File[];
     },
   ) {
-    const uuid = randomUUID();
+    let documentId: string = '';
+    try {
+      const uuid = randomUUID();
 
-    const documents = await this.uploadService.saveDocument(
-      {
-        filename: files.job_description[0].filename,
-        path: files.job_description[0].path,
-      },
-      {
-        filename: files.case_study[0].filename,
-        path: files.case_study[0].path,
-      },
-      {
-        filename: files.scoring_rubric[0].filename,
-        path: files.scoring_rubric[0].path,
-      },
-    );
+      const documentToSave = [
+        {
+          filename: files.job_description[0].filename,
+          path: files.job_description[0].path,
+        },
+        files.case_study && {
+          filename: files.case_study[0].filename,
+          path: files.case_study[0].path,
+        },
+        files.scoring_rubric && {
+          filename: files.scoring_rubric[0].filename,
+          path: files.scoring_rubric[0].path,
+        },
+      ].flatMap((file) => (file ? [file] : []));
 
-    const jobDescriptionResult =
-      await this.uploadService.processJobDescriptionDocument(
-        files.job_description[0],
+      const documents = await this.uploadService.saveDocument(
+        ...documentToSave,
       );
 
-    const jobDescriptionDocuments = jobDescriptionResult.reduce(
-      (acc, curr) => {
-        acc['ids'].push(curr.id);
-        acc['documents'].push(curr.content);
-        acc['metadatas'].push({
-          ...curr.metadata,
-          jobListingId: uuid,
-          documentId: documents[0],
-        });
+      documentId = documents[0];
 
-        return acc;
-      },
-      {
-        ids: [] as Array<string>,
-        documents: [] as Array<string>,
-        metadatas: [] as Array<Record<string, any>>,
-      },
-    );
+      const jobDescriptionResult =
+        await this.uploadService.processJobDescriptionDocument(
+          files.job_description[0],
+        );
 
-    const collection = await this.chromaService.getOrCreateCollection({
-      name: 'internal_document',
-    });
+      const jobDescriptionDocuments = jobDescriptionResult.reduce(
+        (acc, curr) => {
+          acc['ids'].push(curr.id);
+          acc['documents'].push(curr.content);
+          acc['metadatas'].push({
+            ...curr.metadata,
+            jobListingId: uuid,
+            documentId: documents[0],
+          });
 
-    const [scoringRubricResult, caseStudyResult] = await Promise.allSettled([
-      this.uploadService.processScoringRubricDocument(files.scoring_rubric[0]),
-      this.uploadService.processCaseStudyDocument(files.case_study[0]),
-    ]);
+          return acc;
+        },
+        {
+          ids: [] as Array<string>,
+          documents: [] as Array<string>,
+          metadatas: [] as Array<Record<string, any>>,
+        },
+      );
 
-    let scoringRubricData: {
-      ids: Array<string>;
-      documents: Array<string>;
-      metadatas: Array<Record<string, any>>;
-    } = { ids: [], documents: [], metadatas: [] };
-    if (scoringRubricResult.status === 'fulfilled') {
-      scoringRubricData = scoringRubricResult.value.reduce((acc, curr) => {
-        acc['ids'].push(curr.id);
-        acc['documents'].push(curr.content);
-        acc['metadatas'].push({
-          ...curr.metadata,
-          jobListingId: uuid,
-          documentId: documents[1],
-        });
+      const collection = await this.chromaService.getOrCreateCollection({
+        name: 'internal_document',
+      });
 
-        return acc;
-      }, scoringRubricData);
+      const [scoringRubricResult, caseStudyResult] = await Promise.allSettled([
+        this.uploadService.processScoringRubricDocument(
+          files.scoring_rubric?.[0],
+        ),
+        this.uploadService.processCaseStudyDocument(files.case_study?.[0]),
+      ]);
+
+      let scoringRubricData: {
+        ids: Array<string>;
+        documents: Array<string>;
+        metadatas: Array<Record<string, any>>;
+      } = { ids: [], documents: [], metadatas: [] };
+      if (scoringRubricResult.status === 'fulfilled') {
+        scoringRubricData = scoringRubricResult.value.reduce((acc, curr) => {
+          acc['ids'].push(curr.id);
+          acc['documents'].push(curr.content);
+          acc['metadatas'].push({
+            ...curr.metadata,
+            jobListingId: uuid,
+            documentId: documents[1],
+          });
+
+          return acc;
+        }, scoringRubricData);
+      }
+
+      let caseStudyData: {
+        ids: Array<string>;
+        documents: Array<string>;
+        metadatas: Array<Record<string, any>>;
+      } = { ids: [], documents: [], metadatas: [] };
+      if (caseStudyResult.status === 'fulfilled') {
+        caseStudyData = caseStudyResult.value.reduce((acc, curr) => {
+          acc['ids'].push(curr.id);
+          acc['documents'].push(curr.content);
+          acc['metadatas'].push({
+            ...curr.metadata,
+            jobListingId: uuid,
+            documentId: documents[2],
+          });
+
+          return acc;
+        }, caseStudyData);
+      }
+
+      await collection.add({
+        ids: [
+          ...jobDescriptionDocuments.ids,
+          ...scoringRubricData.ids,
+          ...caseStudyData.ids,
+        ],
+        documents: [
+          ...jobDescriptionDocuments.documents,
+          ...scoringRubricData.documents,
+          ...caseStudyData.documents,
+        ],
+        metadatas: [
+          ...jobDescriptionDocuments.metadatas,
+          ...scoringRubricData.metadatas,
+          ...caseStudyData.metadatas,
+        ],
+      });
+
+      return true;
+    } catch (error) {
+      console.error(error);
+
+      await this.uploadService.cleanupSavedDocumentById(documentId);
+
+      throw new InternalServerErrorException(
+        'Failed to process internal documents',
+      );
     }
-
-    let caseStudyData: {
-      ids: Array<string>;
-      documents: Array<string>;
-      metadatas: Array<Record<string, any>>;
-    } = { ids: [], documents: [], metadatas: [] };
-    if (caseStudyResult.status === 'fulfilled') {
-      caseStudyData = caseStudyResult.value.reduce((acc, curr) => {
-        acc['ids'].push(curr.id);
-        acc['documents'].push(curr.content);
-        acc['metadatas'].push({
-          ...curr.metadata,
-          jobListingId: uuid,
-          documentId: documents[2],
-        });
-
-        return acc;
-      }, caseStudyData);
-    }
-
-    const result = await collection.add({
-      ids: [
-        ...jobDescriptionDocuments.ids,
-        ...scoringRubricData.ids,
-        ...caseStudyData.ids,
-      ],
-      documents: [
-        ...jobDescriptionDocuments.documents,
-        ...scoringRubricData.documents,
-        ...caseStudyData.documents,
-      ],
-      metadatas: [
-        ...jobDescriptionDocuments.metadatas,
-        ...scoringRubricData.metadatas,
-        ...caseStudyData.metadatas,
-      ],
-    });
-
-    return result;
   }
 }

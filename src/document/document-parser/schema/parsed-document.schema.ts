@@ -11,8 +11,8 @@ export const jobDescriptionSchema = z.object({
     requirementDetail: z.string(),
     requirementItems: z.array(z.string()),
   }),
-  benefits: z.array(z.string()),
-  additionalInformation: z.string(),
+  benefits: z.array(z.string()).nullable(),
+  additionalInformation: z.string().nullable(),
 });
 export type JobDescription = z.infer<typeof jobDescriptionSchema>;
 
