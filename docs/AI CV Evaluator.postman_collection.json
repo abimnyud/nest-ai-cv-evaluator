@@ -1,0 +1,123 @@
+{
+	"info": {
+		"_postman_id": "967568f2-51f3-4453-afd9-7391eb308b58",
+		"name": "AI CV Evaluator",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "18070475"
+	},
+	"item": [
+		{
+			"name": "Upload Candidate",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "cv",
+							"type": "file"
+						},
+						{
+							"key": "project_report",
+							"type": "file"
+						}
+					]
+				},
+				"url": {
+					"raw": "localhost:3000/upload",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"upload"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Upload Internal Documents",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "job_description",
+							"type": "file"
+						},
+						{
+							"key": "case_study",
+							"type": "file"
+						},
+						{
+							"key": "scoring_rubric",
+							"type": "file"
+						}
+					]
+				},
+				"url": {
+					"raw": "localhost:3000/upload/internal-documents",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"upload",
+						"internal-documents"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Evaluate",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"jobTitle\": \"Product Engineer Backend at Rakamin\",\n    \"cvDocumentId\": \"f238fd55-cd06-49b0-b64b-37a2ab746183\",\n    \"projectReportDocumentId\": \"203ad059-5cbf-418c-8393-8c29afee0aaf\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "localhost:3000/evaluate",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"evaluate"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get Result",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "localhost:3000/result/3",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"result",
+						"3"
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}
